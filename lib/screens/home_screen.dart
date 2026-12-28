@@ -5,15 +5,21 @@ import '../services/weather_service.dart';
 import '../services/location_service.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final WeatherService? weatherService;
+  final LocationService? locationService;
+
+  const HomeScreen({super.key, this.weatherService, this.locationService});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final WeatherService _weatherService = WeatherService();
-  final LocationService _locationService = LocationService();
+  late final WeatherService _weatherService =
+      widget.weatherService ?? WeatherService();
+
+  late final LocationService _locationService =
+      widget.locationService ?? LocationService();
 
   WeatherModel? _weather;
   String? _error;
@@ -42,8 +48,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       debugPrint('[AETHER] Position obtenue.');
-
-      // 2. Appel à OpenWeather
       debugPrint('[AETHER] Appel OpenWeather...');
 
       final weather = await _weatherService.getWeatherByCoordinates(
@@ -76,7 +80,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _weatherService.dispose();
+    // Ne fermer que le service créé par cet écran.
+    // Un service injecté appartient à son appelant.
+    if (widget.weatherService == null) {
+      _weatherService.dispose();
+    }
+
     super.dispose();
   }
 

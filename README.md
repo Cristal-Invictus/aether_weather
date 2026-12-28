@@ -110,3 +110,4 @@ Les données météorologiques sont fournies par [OpenWeather](https://openweath
 **Cristal-Invictus**
 
 Dépôt GitHub : https://github.com/Cristal-Invictus/aether_weather
+
