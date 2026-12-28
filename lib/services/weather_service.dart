@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
@@ -12,11 +12,14 @@ class WeatherService {
       'https://api.openweathermap.org/data/2.5/weather';
 
   final http.Client _client;
+  final String? _apiKeyOverride;
 
-  WeatherService({http.Client? client}) : _client = client ?? http.Client();
+  WeatherService({http.Client? client, String? apiKey})
+    : _client = client ?? http.Client(),
+      _apiKeyOverride = apiKey;
 
   String get _apiKey {
-    final key = dotenv.env['OPENWEATHER_API_KEY'];
+    final key = _apiKeyOverride ?? dotenv.env['OPENWEATHER_API_KEY'];
 
     if (key == null || key.isEmpty) {
       throw Exception('Clé API OpenWeather introuvable.');
