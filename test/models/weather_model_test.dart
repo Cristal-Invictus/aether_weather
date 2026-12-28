@@ -1,27 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aether_weather/models/weather_model.dart';
 
+import '../fakes/weather_fixture.dart';
+
 void main() {
   group('WeatherModel', () {
-    final validJson = {
-      'name': 'Cotonou',
-      'main': {
-        'temp': 30.5,
-        'feels_like': 34.2,
-        'temp_min': 28.0,
-        'temp_max': 32.0,
-        'humidity': 75,
-        'pressure': 1010,
-      },
-      'weather': [
-        {
-          'description': 'partiellement nuageux',
-          'main': 'Clouds',
-          'icon': '03d',
-        },
-      ],
-      'wind': {'speed': 5.4},
-    };
+    final validJson = weatherJson;
 
     test('convertit correctement les données JSON', () {
       final weather = WeatherModel.fromJson(validJson);
@@ -36,7 +20,23 @@ void main() {
       expect(weather.windSpeed, 5.4);
       expect(weather.description, 'partiellement nuageux');
       expect(weather.mainCondition, 'Clouds');
-      expect(weather.icon, '03d');
+      expect(weather.iconCode, '03d');
+      expect(weather.country, 'BJ');
+      expect(weather.visibility, 10000);
+      expect(weather.windDegree, 225);
+      expect(
+        weather.sunrise,
+        DateTime.fromMillisecondsSinceEpoch(1798431000000, isUtc: true),
+      );
+      expect(
+        weather.sunset,
+        DateTime.fromMillisecondsSinceEpoch(1798473600000, isUtc: true),
+      );
+      expect(
+        weather.updatedAt,
+        DateTime.fromMillisecondsSinceEpoch(1798451700000, isUtc: true),
+      );
+      expect(weather.timezoneOffset, const Duration(hours: 1));
     });
 
     test('convertit les valeurs numériques entières en double', () {

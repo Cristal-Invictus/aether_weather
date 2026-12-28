@@ -1,168 +1,151 @@
+import 'dart:async';
+
+import 'package:aether_weather/controllers/weather_controller.dart';
+import 'package:aether_weather/models/weather_model.dart';
+import 'package:aether_weather/services/location_service.dart';
+import 'package:aether_weather/services/weather_service.dart';
+import 'package:aether_weather/views/weather_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
-
-import 'package:aether_weather/models/weather_model.dart';
-import 'package:aether_weather/screens/home_screen.dart';
-import 'package:aether_weather/services/location_service.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
 
 import 'fakes/fake_location_service.dart';
 import 'fakes/fake_weather_service.dart';
+import 'fakes/weather_fixture.dart';
 
 void main() {
-  final testWeather = WeatherModel(
-    cityName: 'Cotonou',
-    temperature: 30.5,
-    feelsLike: 34.2,
-    tempMin: 28.0,
-    tempMax: 32.0,
-    humidity: 75,
-    pressure: 1010,
-    windSpeed: 5.4,
-    description: 'partiellement nuageux',
-    mainCondition: 'Clouds',
-    icon: '03d',
-  );
+  setUpAll(() => initializeDateFormatting('fr_FR'));
 
-  final testPosition = Position(
-    longitude: 2.39,
-    latitude: 6.37,
-    timestamp: DateTime.now(),
-    accuracy: 5,
-    altitude: 0,
-    altitudeAccuracy: 0,
-    heading: 0,
-    headingAccuracy: 0,
-    speed: 0,
-    speedAccuracy: 0,
-  );
-
-  group('HomeScreen', () {
-    testWidgets('affiche correctement le titre', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeScreen(
-            locationService: FakeLocationService(position: testPosition),
-            weatherService: FakeWeatherService(weather: testWeather),
-          ),
+  Future<void> showWeatherView(
+    WidgetTester tester,
+    WeatherService service, {
+    LocationService? locationService,
+  }) async {
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => WeatherController(
+          weatherService: service,
+          locationService: locationService,
         ),
-      );
-
-      expect(find.text('AETHER WEATHER'), findsOneWidget);
-      expect(find.text('Votre météo, en temps réel.'), findsOneWidget);
-
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('affiche les données météo après un chargement réussi', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeScreen(
-            locationService: FakeLocationService(position: testPosition),
-            weatherService: FakeWeatherService(weather: testWeather),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      expect(find.text('Cotonou'), findsOneWidget);
-      expect(find.text('31°'), findsOneWidget);
-      expect(find.text('partiellement nuageux'), findsOneWidget);
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('Conditions actuelles'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Powered by OpenWeather'), 300);
-
-      expect(find.text('Powered by OpenWeather'), findsOneWidget);
-    });
-
-    testWidgets('affiche une erreur lorsque le GPS échoue', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeScreen(
-            locationService: FakeLocationService(
-              error: Exception('GPS indisponible'),
-            ),
-            weatherService: FakeWeatherService(weather: testWeather),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      expect(find.text('Impossible de récupérer la météo'), findsOneWidget);
-
-      expect(find.text('GPS indisponible'), findsOneWidget);
-      expect(find.text('Réessayer'), findsOneWidget);
-    });
-
-    testWidgets('affiche une erreur lorsque le service météo échoue', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeScreen(
-            locationService: FakeLocationService(position: testPosition),
-            weatherService: FakeWeatherService(
-              error: Exception('Serveur météo indisponible'),
-            ),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      expect(find.text('Impossible de récupérer la météo'), findsOneWidget);
-
-      expect(find.text('Serveur météo indisponible'), findsOneWidget);
-    });
-
-    testWidgets('permet de réessayer après une erreur GPS', (
-      WidgetTester tester,
-    ) async {
-      final retryLocation = _RetryLocationService(testPosition);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeScreen(
-            locationService: retryLocation,
-            weatherService: FakeWeatherService(weather: testWeather),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      expect(find.text('Impossible de récupérer la météo'), findsOneWidget);
-
-      await tester.tap(find.text('Réessayer'));
-      await tester.pumpAndSettle();
-
-      expect(retryLocation.calls, 2);
-      expect(find.text('Cotonou'), findsOneWidget);
-      expect(find.text('31°'), findsOneWidget);
-    });
-  });
-}
-
-class _RetryLocationService extends LocationService {
-  final Position position;
-  int calls = 0;
-
-  _RetryLocationService(this.position);
-
-  @override
-  Future<Position> getCurrentPosition() async {
-    calls++;
-
-    if (calls == 1) {
-      throw Exception('GPS temporairement indisponible');
-    }
-
-    return position;
+        child: const MaterialApp(home: WeatherView()),
+      ),
+    );
   }
+
+  Future<void> searchFor(WidgetTester tester, String city) async {
+    await tester.enterText(find.byType(TextFormField), city);
+    await tester.tap(find.text('Obtenir la météo'));
+    await tester.pump();
+  }
+
+  testWidgets('invite à saisir une ville et valide le champ vide', (
+    tester,
+  ) async {
+    final service = FakeWeatherService(weather: testWeather);
+    await showWeatherView(tester, service);
+
+    expect(find.text('Aether Weather'), findsOneWidget);
+    expect(find.text('Recherchez une ville'), findsOneWidget);
+
+    await tester.tap(find.text('Obtenir la météo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saisissez un nom de ville.'), findsOneWidget);
+    expect(service.requestedCities, isEmpty);
+  });
+
+  testWidgets(
+    'affiche le chargement, puis la météo et la ville dans l’historique',
+    (tester) async {
+      final response = Completer<WeatherModel>();
+      final service = FakeWeatherService(onCity: (_) => response.future);
+      await showWeatherView(tester, service);
+      await searchFor(tester, '  Cotonou  ');
+
+      expect(find.text('Chargement de la météo…'), findsOneWidget);
+      expect(service.requestedCities, ['Cotonou']);
+
+      response.complete(testWeather);
+      await tester.pumpAndSettle();
+      expect(find.text('Cotonou, BJ'), findsOneWidget);
+      expect(find.text('31 °C'), findsOneWidget);
+      expect(find.text('Partiellement nuageux'), findsOneWidget);
+      expect(find.widgetWithText(ActionChip, 'Cotonou'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Coucher du soleil'));
+      await tester.pumpAndSettle();
+      expect(find.text('10 km'), findsOneWidget);
+      expect(find.text('Coucher du soleil'), findsOneWidget);
+    },
+  );
+
+  testWidgets('affiche une erreur météo et relance la même ville', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final service = FakeWeatherService(
+      onCity: (_) async {
+        if (attempts++ == 0) {
+          throw const WeatherException('Service indisponible.');
+        }
+        return testWeather;
+      },
+    );
+    await showWeatherView(tester, service);
+    await searchFor(tester, 'Cotonou');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Service indisponible.'), findsOneWidget);
+
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+
+    expect(service.requestedCities, ['Cotonou', 'Cotonou']);
+    expect(find.text('Cotonou, BJ'), findsOneWidget);
+  });
+
+  testWidgets('affiche la météo de la position à la demande', (tester) async {
+    final position = Position(
+      longitude: 2.39,
+      latitude: 6.37,
+      timestamp: DateTime.utc(2026, 12, 28),
+      accuracy: 5,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+    await showWeatherView(
+      tester,
+      FakeWeatherService(weather: testWeather),
+      locationService: FakeLocationService(position: position),
+    );
+
+    await tester.tap(find.byTooltip('Utiliser ma position'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cotonou, BJ'), findsOneWidget);
+    expect(find.byType(ActionChip), findsNothing);
+  });
+
+  testWidgets('affiche l’erreur de localisation', (tester) async {
+    await showWeatherView(
+      tester,
+      FakeWeatherService(weather: testWeather),
+      locationService: FakeLocationService(
+        error: Exception('GPS indisponible'),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Utiliser ma position'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('GPS indisponible'), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+  });
 }

@@ -7,9 +7,19 @@ import 'package:http/http.dart' as http;
 
 import '../models/weather_model.dart';
 
+class WeatherException implements Exception {
+  final String message;
+  final int? statusCode;
+
+  const WeatherException(this.message, {this.statusCode});
+
+  @override
+  String toString() => message;
+}
+
 class WeatherService {
-  static const String _baseUrl =
-      'https://api.openweathermap.org/data/2.5/weather';
+  static const _host = 'api.openweathermap.org';
+  static const _path = '/data/2.5/weather';
 
   final http.Client _client;
   final String? _apiKeyOverride;
@@ -19,81 +29,86 @@ class WeatherService {
       _apiKeyOverride = apiKey;
 
   String get _apiKey {
-    final key = _apiKeyOverride ?? dotenv.env['OPENWEATHER_API_KEY'];
+    final key =
+        (_apiKeyOverride ??
+                (dotenv.isInitialized
+                    ? dotenv.env['OPENWEATHER_API_KEY']
+                    : null))
+            ?.trim();
 
     if (key == null || key.isEmpty) {
-      throw Exception('Clé API OpenWeather introuvable.');
+      throw const WeatherException(
+        'Clé API invalide. Vérifiez votre configuration.',
+      );
     }
 
     return key;
   }
 
-  Future<WeatherModel> getWeatherByCity(String city) async {
-    final uri = Uri.parse(_baseUrl).replace(
-      queryParameters: {
-        'q': city,
-        'appid': _apiKey,
-        'units': 'metric',
-        'lang': 'fr',
-      },
-    );
-
-    return _fetchWeather(uri);
-  }
+  Future<WeatherModel> getWeatherByCity(String city) =>
+      _fetchWeather({'q': city}, city: city);
 
   Future<WeatherModel> getWeatherByCoordinates({
     required double latitude,
     required double longitude,
+  }) => _fetchWeather({'lat': '$latitude', 'lon': '$longitude'});
+
+  Future<WeatherModel> _fetchWeather(
+    Map<String, String> location, {
+    String? city,
   }) async {
-    final uri = Uri.parse(_baseUrl).replace(
-      queryParameters: {
-        'lat': latitude.toString(),
-        'lon': longitude.toString(),
-        'appid': _apiKey,
-        'units': 'metric',
-        'lang': 'fr',
-      },
-    );
+    final uri = Uri.https(_host, _path, {
+      ...location,
+      'appid': _apiKey,
+      'units': 'metric',
+      'lang': 'fr',
+    });
 
-    return _fetchWeather(uri);
-  }
-
-  Future<WeatherModel> _fetchWeather(Uri uri) async {
     try {
       final response = await _client
           .get(uri)
           .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-
-        return WeatherModel.fromJson(data);
-      }
-
       switch (response.statusCode) {
+        case 200:
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          if (data is! Map<String, dynamic>) {
+            throw const FormatException('Un objet JSON est attendu.');
+          }
+          return WeatherModel.fromJson(data);
         case 401:
-          throw Exception('Clé API invalide ou non activée.');
+          throw const WeatherException(
+            'Clé API invalide. Vérifiez votre configuration.',
+            statusCode: 401,
+          );
         case 404:
-          throw Exception('Ville introuvable.');
+          throw WeatherException(
+            city == null
+                ? 'Aucune donnée météo trouvée pour cette position.'
+                : 'Ville « $city » introuvable. Vérifiez l’orthographe.',
+            statusCode: 404,
+          );
         case 429:
-          throw Exception('Limite de requêtes atteinte.');
-        case 500:
-        case 502:
-        case 503:
-          throw Exception('Service météo temporairement indisponible.');
+          throw const WeatherException(
+            'Limite de requêtes atteinte. Réessayez plus tard.',
+            statusCode: 429,
+          );
         default:
-          throw Exception('Erreur du serveur : ${response.statusCode}');
+          throw WeatherException(
+            'Erreur serveur (${response.statusCode}).',
+            statusCode: response.statusCode,
+          );
       }
     } on SocketException {
-      throw Exception('Vérifiez votre connexion Internet.');
+      throw const WeatherException('Vérifiez votre connexion Internet.');
+    } on http.ClientException {
+      throw const WeatherException('Vérifiez votre connexion Internet.');
     } on TimeoutException {
-      throw Exception('Le serveur met trop de temps à répondre.');
+      throw const WeatherException('Le serveur met trop de temps à répondre.');
     } on FormatException {
-      throw Exception('Réponse météo invalide.');
+      throw const WeatherException('Réponse météo invalide.');
     }
   }
 
-  void dispose() {
-    _client.close();
-  }
+  void dispose() => _client.close();
 }

@@ -1,113 +1,53 @@
 # Aether Weather
 
-Application météo développée avec **Flutter**. Elle récupère la position de l'utilisateur, interroge l'API **OpenWeather** et affiche les conditions météorologiques actuelles dans une interface en français.
+Application Flutter pour l’activité n°4 du cours Développement mobile. Elle affiche les conditions actuelles d’une ville en français avec l’API OpenWeather.
 
-## Fonctionnalités
+## Lancer le projet
 
-- Récupération de la position géographique avec le GPS.
-- Vérification de l'activation du service de localisation et des autorisations.
-- Utilisation d'une position récente en cache lorsque cela est possible.
-- Récupération des données météo à partir des coordonnées GPS.
-- Affichage de la température, du ressenti, des températures minimale et maximale, de l'humidité, de la pression atmosphérique et de la vitesse du vent.
-- Affichage de la description météo et de l'icône correspondante.
-- Actualisation des données par le bouton de rafraîchissement ou en tirant l'écran vers le bas.
-- Gestion des erreurs de localisation, de connexion et de réponse de l'API.
+Prérequis. Flutter 3.x avec Dart 3.13.4 ou plus récent, un appareil ou émulateur Android configuré, une connexion Internet et une clé [OpenWeather](https://openweathermap.org/appid).
 
-## Technologies
-
-- **Flutter / Dart**
-- **Geolocator** : accès à la localisation de l'appareil.
-- **HTTP** : requêtes vers l'API OpenWeather.
-- **flutter_dotenv** : chargement de la clé API depuis un fichier d'environnement.
-- **OpenWeather Current Weather API** : données météorologiques.
-
-## Prérequis
-
-- Flutter installé et configuré.
-- Un appareil Android ou un émulateur compatible.
-- Une connexion Internet.
-- Une clé API OpenWeather.
-
-## Installation
-
-1. Clonez le dépôt :
-
-   ```bash
-   git clone https://github.com/Cristal-Invictus/aether_weather.git
-   cd aether_weather
-   ```
-
-2. Installez les dépendances :
-
-   ```bash
-   flutter pub get
-   ```
-
-3. Créez un fichier `.env` à la racine du projet, à partir du modèle :
-
-   ```bash
-   cp .env.example .env
-   ```
-
-4. Ajoutez votre clé API OpenWeather dans le fichier `.env` :
-
-   ```env
-   OPENWEATHER_API_KEY=votre_cle_api
-   ```
-
-   Remplacez `votre_cle_api` par votre propre clé. **Ne publiez jamais le fichier `.env` ni votre clé API.**
-
-5. Lancez l'application :
-
-   ```bash
-   flutter run
-   ```
-
-## Autorisations Android
-
-L'application doit pouvoir accéder à la localisation et à Internet. Vérifiez la présence des autorisations nécessaires dans `android/app/src/main/AndroidManifest.xml`, notamment :
-
-- `android.permission.ACCESS_FINE_LOCATION`
-- `android.permission.ACCESS_COARSE_LOCATION`
-- `android.permission.INTERNET`
-
-L'autorisation de localisation doit également être accordée à l'application dans les paramètres de l'appareil.
-
-## Vérifications
-
-Pour analyser le code et exécuter les tests :
+À la racine du projet, créez `.env` à partir du modèle puis remplacez la valeur d’exemple de `OPENWEATHER_API_KEY` par votre clé.
 
 ```bash
-dart format lib test
+cp .env.example .env
+flutter pub get
+flutter run
+```
+
+Le fichier `.env` est ignoré par Git et absent de l’archive de remise. Flutter l’inclut comme ressource lors de la compilation locale. Utilisez votre propre clé pour l’atelier et ne partagez pas un binaire qui l’embarque.
+
+## Utilisation
+
+- Saisissez une ville, éventuellement suivie d’un code pays (`Cotonou, BJ`), puis appuyez sur **Obtenir la météo**.
+- Les cinq dernières recherches réussies apparaissent sous le champ pendant la session. Appuyez sur une ville pour relancer sa recherche.
+- **Utiliser ma position**, dans l’en-tête, demande la localisation Android et charge la météo par coordonnées.
+- Après un échec, **Réessayer** relance la dernière recherche. Tirez l’écran vers le bas pour actualiser.
+
+Les horaires sont affichés dans le fuseau de la ville. Les températures minimale et maximale proviennent des données de la période courante d’OpenWeather.
+
+## Architecture
+
+| Fichier | Responsabilité |
+| --- | --- |
+| `lib/main.dart` | Initialisation Flutter, format français, thème Material 3 et injection Provider |
+| `lib/models/weather_model.dart` | Conversion du JSON en données météo |
+| `lib/services/weather_service.dart` | Requêtes HTTP, décodage et erreurs OpenWeather |
+| `lib/services/location_service.dart` | Autorisations, cache de position et repli Android |
+| `lib/controllers/weather_controller.dart` | États observables, historique et relance |
+| `lib/views/weather_view.dart` | Écran réactif, sections météo et transitions |
+| `lib/widgets/weather_widgets.dart` | Recherche, cartes et affichage des états |
+| `lib/utils/weather_utils.dart` | Formatage français, direction du vent, emojis et dégradés |
+
+## Vérifier le projet
+
+```bash
+dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
 ```
 
-## Structure du projet
+Les tests utilisent des réponses et positions simulées. Après la création de `.env` à partir du modèle, ils s’exécutent sans clé active.
 
-```text
-lib/
-├── models/
-│   └── weather_model.dart
-├── screens/
-│   └── home_screen.dart
-├── services/
-│   ├── location_service.dart
-│   └── weather_service.dart
-└── main.dart
-```
+**Auteur GitHub** · Cristal-Invictus
 
-- **models** : représentation des données météo reçues de l'API.
-- **screens** : interface principale de l'application.
-- **services** : gestion de la localisation et des requêtes météo.
-
-## API
-
-Les données météorologiques sont fournies par [OpenWeather](https://openweathermap.org/).
-
-## Auteur
-
-**Cristal-Invictus**
-
-Dépôt GitHub : https://github.com/Cristal-Invictus/aether_weather
-
+[Dépôt Aether Weather](https://github.com/Cristal-Invictus/aether_weather) · [Documentation de l’API Current Weather](https://openweathermap.org/api/current)
