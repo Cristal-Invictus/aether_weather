@@ -17,6 +17,27 @@ class WeatherView extends StatefulWidget {
 
 class _WeatherViewState extends State<WeatherView> {
   final _cityController = TextEditingController();
+  final _searchFormKey = GlobalKey<FormState>();
+  bool _lastSearchUsedGps = false;
+
+  Future<void> _loadWeather(
+    WeatherController controller, {
+    bool useCurrentLocation = false,
+  }) async {
+    if (controller.isLoading) return;
+
+    if (useCurrentLocation) {
+      FocusScope.of(context).unfocus();
+      _lastSearchUsedGps = true;
+      await controller.fetchCurrentLocation();
+    } else {
+      await controller.retry();
+    }
+
+    if (mounted && _lastSearchUsedGps && controller.hasData) {
+      _searchFormKey.currentState?.clearError();
+    }
+  }
 
   @override
   void dispose() {
@@ -49,7 +70,7 @@ class _WeatherViewState extends State<WeatherView> {
             ),
             child: SafeArea(
               child: RefreshIndicator(
-                onRefresh: controller.retry,
+                onRefresh: () => _loadWeather(controller),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -84,18 +105,23 @@ class _WeatherViewState extends State<WeatherView> {
                                   tooltip: 'Utiliser ma position',
                                   onPressed: controller.isLoading
                                       ? null
-                                      : () {
-                                          FocusScope.of(context).unfocus();
-                                          controller.fetchCurrentLocation();
-                                        },
+                                      : () => _loadWeather(
+                                          controller,
+                                          useCurrentLocation: true,
+                                        ),
                                   icon: const Icon(Icons.my_location),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 20),
                             WeatherSearchBar(
+                              formKey: _searchFormKey,
                               controller: _cityController,
-                              onSearch: controller.fetchWeather,
+                              onSearch: (city) {
+                                if (controller.isLoading) return;
+                                _lastSearchUsedGps = false;
+                                controller.fetchWeather(city);
+                              },
                               suggestions: controller.searchHistory,
                               enabled: !controller.isLoading,
                             ),
@@ -107,7 +133,7 @@ class _WeatherViewState extends State<WeatherView> {
                                 const WeatherLoadingWidget(),
                               WeatherStatus.error => WeatherErrorWidget(
                                 message: controller.errorMessage!,
-                                onRetry: controller.retry,
+                                onRetry: () => _loadWeather(controller),
                               ),
                               WeatherStatus.success => _WeatherDataView(
                                 weather: controller.weather!,

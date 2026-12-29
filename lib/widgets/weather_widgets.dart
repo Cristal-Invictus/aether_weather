@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 class WeatherSearchBar extends StatefulWidget {
+  final GlobalKey<FormState> formKey;
   final TextEditingController controller;
   final ValueChanged<String> onSearch;
   final List<String> suggestions;
@@ -8,6 +9,7 @@ class WeatherSearchBar extends StatefulWidget {
 
   const WeatherSearchBar({
     super.key,
+    required this.formKey,
     required this.controller,
     required this.onSearch,
     required this.suggestions,
@@ -19,10 +21,8 @@ class WeatherSearchBar extends StatefulWidget {
 }
 
 class _WeatherSearchBarState extends State<WeatherSearchBar> {
-  final _formKey = GlobalKey<FormState>();
-
   void _submit() {
-    if (!widget.enabled || !_formKey.currentState!.validate()) return;
+    if (!widget.enabled || !widget.formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     widget.onSearch(widget.controller.text.trim());
   }
@@ -30,7 +30,7 @@ class _WeatherSearchBarState extends State<WeatherSearchBar> {
   @override
   Widget build(BuildContext context) {
     return Form(
-      key: _formKey,
+      key: widget.formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

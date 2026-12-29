@@ -107,45 +107,91 @@ void main() {
     expect(find.text('Cotonou, BJ'), findsOneWidget);
   });
 
-  testWidgets('affiche la météo de la position à la demande', (tester) async {
-    final position = Position(
-      longitude: 2.39,
-      latitude: 6.37,
-      timestamp: DateTime.utc(2026, 12, 28),
-      accuracy: 5,
-      altitude: 0,
-      altitudeAccuracy: 0,
-      heading: 0,
-      headingAccuracy: 0,
-      speed: 0,
-      speedAccuracy: 0,
-    );
-    await showWeatherView(
-      tester,
-      FakeWeatherService(weather: testWeather),
-      locationService: FakeLocationService(position: position),
-    );
+  testWidgets(
+    'efface la validation après un succès GPS et conserve la saisie et l’historique',
+    (tester) async {
+      final service = FakeWeatherService(weather: testWeather);
+      await showWeatherView(
+        tester,
+        service,
+        locationService: FakeLocationService(position: _testPosition),
+      );
+      await searchFor(tester, 'Paris');
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Utiliser ma position'));
-    await tester.pumpAndSettle();
+      await searchFor(tester, '');
+      final validationError = find.text('Saisissez un nom de ville.');
+      expect(validationError, findsOneWidget);
 
-    expect(find.text('Cotonou, BJ'), findsOneWidget);
-    expect(find.byType(ActionChip), findsNothing);
-  });
+      final field = find.byType(TextFormField);
+      await tester.enterText(field, 'Bordeaux');
+      await tester.pump();
+      expect(validationError, findsOneWidget);
 
-  testWidgets('affiche l’erreur de localisation', (tester) async {
-    await showWeatherView(
-      tester,
-      FakeWeatherService(weather: testWeather),
-      locationService: FakeLocationService(
-        error: Exception('GPS indisponible'),
-      ),
-    );
+      await tester.tap(find.byTooltip('Utiliser ma position'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Utiliser ma position'));
-    await tester.pumpAndSettle();
+      expect(find.text('Cotonou, BJ'), findsOneWidget);
+      expect(validationError, findsNothing);
+      expect(tester.widget<TextFormField>(field).controller!.text, 'Bordeaux');
+      expect(find.widgetWithText(ActionChip, 'Paris'), findsOneWidget);
+      expect(find.byType(ActionChip), findsOneWidget);
+      expect(service.requestedCities, ['Paris']);
+    },
+  );
 
-    expect(find.text('GPS indisponible'), findsOneWidget);
-    expect(find.text('Réessayer'), findsOneWidget);
-  });
+  testWidgets(
+    'conserve la validation après un échec GPS, puis l’efface à la relance',
+    (tester) async {
+      await showWeatherView(
+        tester,
+        FakeWeatherService(weather: testWeather),
+        locationService: _RetryLocationService(),
+      );
+
+      await tester.tap(find.text('Obtenir la météo'));
+      await tester.pumpAndSettle();
+      final validationError = find.text('Saisissez un nom de ville.');
+      expect(validationError, findsOneWidget);
+
+      await tester.tap(find.byTooltip('Utiliser ma position'));
+      await tester.pumpAndSettle();
+
+      expect(validationError, findsOneWidget);
+      expect(find.text('GPS indisponible'), findsOneWidget);
+
+      await tester.tap(find.text('Réessayer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cotonou, BJ'), findsOneWidget);
+      expect(find.text('GPS indisponible'), findsNothing);
+      expect(validationError, findsNothing);
+      expect(find.byType(ActionChip), findsNothing);
+    },
+  );
+}
+
+final _testPosition = Position(
+  longitude: 2.39,
+  latitude: 6.37,
+  timestamp: DateTime.utc(2026, 12, 28),
+  accuracy: 5,
+  altitude: 0,
+  altitudeAccuracy: 0,
+  heading: 0,
+  headingAccuracy: 0,
+  speed: 0,
+  speedAccuracy: 0,
+);
+
+class _RetryLocationService extends LocationService {
+  int _attempts = 0;
+
+  @override
+  Future<Position> getCurrentPosition() async {
+    if (_attempts++ == 0) {
+      throw Exception('GPS indisponible');
+    }
+    return _testPosition;
+  }
 }
